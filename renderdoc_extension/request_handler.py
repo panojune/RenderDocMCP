@@ -28,6 +28,9 @@ class RequestHandler:
             "get_pipeline_state": self._handle_get_pipeline_state,
             "list_captures": self._handle_list_captures,
             "open_capture": self._handle_open_capture,
+            "get_render_state": self._handle_get_render_state,
+            "get_shader_bytecode": self._handle_get_shader_bytecode,
+            "replace_shader_and_read": self._handle_replace_shader_and_read,
         }
 
     def handle(self, request):
@@ -183,3 +186,31 @@ class RequestHandler:
         if capture_path is None:
             raise ValueError("capture_path is required")
         return self.facade.open_capture(capture_path)
+
+    def _handle_get_render_state(self, params):
+        """Handle get_render_state request"""
+        event_id = params.get("event_id")
+        if event_id is None:
+            raise ValueError("event_id is required")
+        return self.facade.get_render_state(int(event_id))
+
+    def _handle_get_shader_bytecode(self, params):
+        """Handle get_shader_bytecode request"""
+        event_id = params.get("event_id")
+        if event_id is None:
+            raise ValueError("event_id is required")
+        return self.facade.get_shader_bytecode(int(event_id), params.get("stage", "pixel"))
+
+    def _handle_replace_shader_and_read(self, params):
+        """Handle replace_shader_and_read request"""
+        for key in ("event_id", "source", "read_resource_id"):
+            if params.get(key) is None:
+                raise ValueError("%s is required" % key)
+        return self.facade.replace_shader_and_read(
+            int(params["event_id"]),
+            params.get("stage", "pixel"),
+            params["source"],
+            params.get("encoding", "glsl"),
+            params["read_resource_id"],
+            params.get("samples"),
+        )

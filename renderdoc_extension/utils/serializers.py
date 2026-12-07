@@ -55,7 +55,7 @@ class Serializers:
                 if var.type == rd.VarType.Float:
                     count = var.rows * var.columns
                     var_info["value"] = list(var.value.f32v[:count])
-                elif var.type == rd.VarType.Int:
+                elif var.type == getattr(rd.VarType, "SInt", getattr(rd.VarType, "Int", None)):
                     count = var.rows * var.columns
                     var_info["value"] = list(var.value.s32v[:count])
                 elif var.type == rd.VarType.UInt:

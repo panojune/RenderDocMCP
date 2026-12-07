@@ -311,6 +311,81 @@ def open_capture(capture_path: str) -> dict:
     return bridge.call("open_capture", {"capture_path": capture_path})
 
 
+@mcp.tool
+def get_render_state(event_id: int) -> dict:
+    """
+    Get raw render state at an event, for checking whether a draw can rasterize at all.
+
+    Args:
+        event_id: The event ID to inspect
+
+    Returns:
+    - viewports / scissors (per index)
+    - Vulkan only: rasterizer (cull, discard, fill), color blend per attachment,
+      depth/stencil enables, multisample, render area, framebuffer attachments, subpass
+    - post_vs: post-vertex-shader topology, stride and up to 64 vertices (base64 floats)
+    """
+    return bridge.call("get_render_state", {"event_id": event_id})
+
+
+@mcp.tool
+def get_shader_bytecode(
+    event_id: int,
+    stage: Literal["vertex", "hull", "domain", "geometry", "pixel", "compute"] = "pixel",
+) -> dict:
+    """
+    Get the raw bytecode (SPIR-V for Vulkan) of the shader bound at an event.
+
+    Args:
+        event_id: The event ID
+        stage: Shader stage
+
+    Returns encoding, entry_point and bytecode_b64. Patch the bytecode (e.g. strip
+    RelaxedPrecision decorations) and feed it back to replace_shader_and_read.
+    """
+    return bridge.call("get_shader_bytecode", {"event_id": event_id, "stage": stage})
+
+
+@mcp.tool
+def replace_shader_and_read(
+    event_id: int,
+    source: str,
+    read_resource_id: str,
+    encoding: Literal["glsl", "spirv"] = "glsl",
+    stage: Literal["vertex", "hull", "domain", "geometry", "pixel", "compute"] = "pixel",
+    samples: list[list[int]] | None = None,
+) -> dict:
+    """
+    Replace the shader bound at an event with an edited one, re-run the event, read a
+    texture, then remove the replacement. Works on remote (on-device) replay.
+
+    Use it to bisect shader/driver problems: output intermediate values or NaN flags,
+    or remove precision decorations one at a time and see which one fixes the output.
+
+    Args:
+        event_id: The event whose shader is replaced
+        source: GLSL source text (encoding="glsl") or base64 SPIR-V (encoding="spirv").
+                GLSL must declare the same descriptor set/bindings as the original.
+        read_resource_id: Texture to read after the event (usually the render target)
+        encoding: "glsl" or "spirv"
+        stage: Shader stage to replace
+        samples: Optional [[x, y], ...] pixels to return raw bytes for
+
+    Returns compile_log, format/size, channel_stats (zero/255 counts per channel for
+    8-bit RGBA targets) and samples.
+    """
+    params = {
+        "event_id": event_id,
+        "source": source,
+        "read_resource_id": read_resource_id,
+        "encoding": encoding,
+        "stage": stage,
+    }
+    if samples:
+        params["samples"] = samples
+    return bridge.call("replace_shader_and_read", params)
+
+
 def main():
     """Run the MCP server"""
     mcp.run()

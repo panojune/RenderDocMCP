@@ -34,19 +34,14 @@ class ResourceService:
         result = {"data": None, "error": None}
 
         def callback(controller):
-            # Parse resource ID
-            try:
-                rid = Parsers.parse_resource_id(resource_id)
-            except Exception:
-                result["error"] = "Invalid resource ID: %s" % resource_id
-                return
-
-            # Find buffer
+            # Find buffer (compare by string: hand-built ResourceIds never match)
+            want = Parsers.normalize_resource_id(resource_id)
             buf_desc = None
             for buf in controller.GetBuffers():
-                if buf.resourceId == rid:
+                if str(buf.resourceId) == want:
                     buf_desc = buf
                     break
+            rid = buf_desc.resourceId if buf_desc else None
 
             if not buf_desc:
                 result["error"] = "Buffer not found: %s" % resource_id

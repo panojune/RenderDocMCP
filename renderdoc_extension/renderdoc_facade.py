@@ -10,6 +10,7 @@ from .services import (
     SearchService,
     ResourceService,
     PipelineService,
+    DebugService,
 )
 
 
@@ -23,6 +24,7 @@ class RenderDocFacade:
     - SearchService: Reverse lookup searches
     - ResourceService: Texture and buffer data
     - PipelineService: Pipeline state and shader info
+    - DebugService: Raw render state, shader bytecode, shader replacement
     """
 
     def __init__(self, ctx):
@@ -40,6 +42,7 @@ class RenderDocFacade:
         self._search = SearchService(ctx, self._invoke)
         self._resource = ResourceService(ctx, self._invoke)
         self._pipeline = PipelineService(ctx, self._invoke)
+        self._debug = DebugService(ctx, self._invoke)
 
     def _invoke(self, callback):
         """Invoke callback on replay thread via BlockInvoke"""
@@ -135,3 +138,19 @@ class RenderDocFacade:
     def get_pipeline_state(self, event_id):
         """Get full pipeline state at an event"""
         return self._pipeline.get_pipeline_state(event_id)
+
+    # ==================== Debug Operations ====================
+
+    def get_render_state(self, event_id):
+        """Viewport/scissor, API-specific raster state and post-VS vertices"""
+        return self._debug.get_render_state(event_id)
+
+    def get_shader_bytecode(self, event_id, stage):
+        """Raw bytecode of the bound shader"""
+        return self._debug.get_shader_bytecode(event_id, stage)
+
+    def replace_shader_and_read(self, event_id, stage, source, encoding, read_resource_id, samples=None):
+        """Replace a shader, re-run the event, read a texture, then undo"""
+        return self._debug.replace_shader_and_read(
+            event_id, stage, source, encoding, read_resource_id, samples
+        )

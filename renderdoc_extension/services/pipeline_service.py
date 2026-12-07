@@ -116,24 +116,32 @@ class PipelineService:
             pipeline_info["shaders"] = stages
 
             # Viewport and scissor
+            # (PipeState.GetViewportScissor does not exist; use GetViewport/GetScissor per index)
             try:
-                vp_scissor = pipe.GetViewportScissor()
-                if vp_scissor:
-                    viewports = []
-                    for v in vp_scissor.viewports:
-                        viewports.append(
-                            {
-                                "x": v.x,
-                                "y": v.y,
-                                "width": v.width,
-                                "height": v.height,
-                                "min_depth": v.minDepth,
-                                "max_depth": v.maxDepth,
-                            }
-                        )
-                    pipeline_info["viewports"] = viewports
-            except Exception:
-                pass
+                viewports = []
+                scissors = []
+                for i in range(16):
+                    v = pipe.GetViewport(i)
+                    if v.width == 0 and v.height == 0:
+                        break
+                    viewports.append(
+                        {
+                            "x": v.x,
+                            "y": v.y,
+                            "width": v.width,
+                            "height": v.height,
+                            "min_depth": v.minDepth,
+                            "max_depth": v.maxDepth,
+                        }
+                    )
+                    sc = pipe.GetScissor(i)
+                    scissors.append(
+                        {"x": sc.x, "y": sc.y, "width": sc.width, "height": sc.height, "enabled": sc.enabled}
+                    )
+                pipeline_info["viewports"] = viewports
+                pipeline_info["scissors"] = scissors
+            except Exception as e:
+                pipeline_info["viewports_error"] = str(e)
 
             # Render targets
             try:
@@ -377,17 +385,26 @@ class PipelineService:
             }
 
             try:
-                bind = pipe.GetConstantBuffer(stage, i, 0)
-                if bind.resourceId != rd.ResourceId.Null():
+                # RenderDoc 1.32+ replaced GetConstantBuffer with GetConstantBlock (UsedDescriptor)
+                if hasattr(pipe, "GetConstantBlock"):
+                    desc = pipe.GetConstantBlock(stage, i, 0).descriptor
+                    res_id, offset, size = desc.resource, desc.byteOffset, desc.byteSize
+                else:
+                    bind = pipe.GetConstantBuffer(stage, i, 0)
+                    res_id, offset, size = bind.resourceId, bind.byteOffset, bind.byteSize
+                cb_info["resource_id"] = str(res_id)
+                cb_info["byte_offset"] = offset
+                # Push-constant / non-buffer-backed blocks have a Null resource but still have contents
+                if res_id != rd.ResourceId.Null() or not getattr(cb, "bufferBacked", True):
                     variables = controller.GetCBufferVariableContents(
                         pipe.GetGraphicsPipelineObject(),
                         reflection.resourceId,
                         stage,
                         reflection.entryPoint,
                         i,
-                        bind.resourceId,
-                        bind.byteOffset,
-                        bind.byteSize,
+                        res_id,
+                        offset,
+                        size,
                     )
                     cb_info["variables"] = Serializers.serialize_variables(variables)
             except Exception as e:

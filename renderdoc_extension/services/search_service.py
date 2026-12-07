@@ -145,14 +145,14 @@ class SearchService:
 
     def find_draws_by_resource(self, resource_id):
         """Find all draw calls using a specific resource ID (exact match)."""
-        target_rid = Parsers.parse_resource_id(resource_id)
+        target_rid = Parsers.normalize_resource_id(resource_id)
         stages_to_check = Helpers.get_all_shader_stages()
 
         def matcher(pipe, controller, action, ctx):
             # Check shaders
             for stage in stages_to_check:
                 shader = pipe.GetShader(stage)
-                if shader == target_rid:
+                if str(shader) == target_rid:
                     return "%s shader" % str(stage)
 
             # Check SRVs and UAVs
@@ -160,7 +160,7 @@ class SearchService:
                 try:
                     srvs = pipe.GetReadOnlyResources(stage, False)
                     for srv in srvs:
-                        if srv.descriptor.resource == target_rid:
+                        if str(srv.descriptor.resource) == target_rid:
                             return "%s SRV slot %d" % (str(stage), srv.access.index)
                 except Exception:
                     pass
@@ -168,7 +168,7 @@ class SearchService:
                 try:
                     uavs = pipe.GetReadWriteResources(stage, False)
                     for uav in uavs:
-                        if uav.descriptor.resource == target_rid:
+                        if str(uav.descriptor.resource) == target_rid:
                             return "%s UAV slot %d" % (str(stage), uav.access.index)
                 except Exception:
                     pass
@@ -178,9 +178,9 @@ class SearchService:
                 om = pipe.GetOutputMerger()
                 if om:
                     for i, rt in enumerate(om.renderTargets):
-                        if rt.resourceId == target_rid:
+                        if str(rt.resourceId) == target_rid:
                             return "RenderTarget[%d]" % i
-                    if om.depthTarget.resourceId == target_rid:
+                    if str(om.depthTarget.resourceId) == target_rid:
                         return "DepthTarget"
             except Exception:
                 pass

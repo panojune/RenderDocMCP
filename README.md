@@ -1,8 +1,8 @@
 # RenderDoc MCP Server
 
-RenderDoc UI拡張機能として動作するMCPサーバー。AIアシスタントがRenderDocのキャプチャデータにアクセスし、グラフィックスデバッグを支援する。
+RenderDoc UI 확장 기능으로 동작하는 MCP 서버. AI 어시스턴트가 RenderDoc 캡처 데이터에 접근해 그래픽스 디버깅을 돕는다.
 
-## アーキテクチャ
+## 아키텍처
 
 ```
 Claude/AI Client (stdio)
@@ -14,41 +14,41 @@ MCP Server Process (Python + FastMCP 2.0)
 RenderDoc Process (Extension)
 ```
 
-RenderDoc内蔵のPythonにはsocketモジュールがないため、ファイルベースのIPCで通信を行う。
+RenderDoc 내장 Python 에는 socket 모듈이 없어서 파일 기반 IPC 로 통신한다.
 
-## セットアップ
+## 설치
 
-### 1. RenderDoc拡張機能のインストール
+### 1. RenderDoc 확장 기능 설치
 
 ```bash
 python scripts/install_extension.py
 ```
 
-拡張機能は `%APPDATA%\qrenderdoc\extensions\renderdoc_mcp_bridge` にインストールされる。
+확장 기능은 `%APPDATA%\qrenderdoc\extensions\renderdoc_mcp_bridge` 에 설치된다.
 
-### 2. RenderDocで拡張機能を有効化
+### 2. RenderDoc 에서 확장 기능 활성화
 
-1. RenderDocを起動
+1. RenderDoc 실행
 2. Tools > Manage Extensions
-3. "RenderDoc MCP Bridge" を有効化
+3. "RenderDoc MCP Bridge" 활성화
 
-### 3. MCPサーバーのインストール
+### 3. MCP 서버 설치
 
 ```bash
 uv tool install
-uv tool update-shell  # PATHに追加
+uv tool update-shell  # PATH 에 추가
 ```
 
-シェルを再起動すると `renderdoc-mcp` コマンドが使えるようになる。
+셸을 다시 시작하면 `renderdoc-mcp` 명령을 쓸 수 있다.
 
-> **Note**: `--editable` を付けると、ソースコードの変更が即座に反映される（開発時に便利）。
-> 安定版としてインストールする場合は `uv tool install .` を使用。
+> **Note**: `--editable` 을 붙이면 소스 코드 변경이 바로 반영된다 (개발할 때 편리).
+> 안정 버전으로 설치하려면 `uv tool install .` 을 사용한다.
 
-### 4. MCPクライアントの設定
+### 4. MCP 클라이언트 설정
 
 #### Claude Desktop
 
-`claude_desktop_config.json` に追加:
+`claude_desktop_config.json` 에 추가:
 
 ```json
 {
@@ -62,7 +62,7 @@ uv tool update-shell  # PATHに追加
 
 #### Claude Code
 
-`.mcp.json` に追加:
+`.mcp.json` 에 추가:
 
 ```json
 {
@@ -74,79 +74,82 @@ uv tool update-shell  # PATHに追加
 }
 ```
 
-## 使い方
+## 사용법
 
-1. RenderDocを起動し、キャプチャファイル (.rdc) を開く
-2. MCPクライアント (Claude等) から RenderDoc のデータにアクセス
+1. RenderDoc 을 실행하고 캡처 파일 (.rdc) 을 연다
+2. MCP 클라이언트 (Claude 등) 에서 RenderDoc 데이터에 접근한다
 
-## MCPツール一覧
+## MCP 도구 목록
 
-| ツール | 説明 |
+| 도구 | 설명 |
 |--------|------|
-| `get_capture_status` | キャプチャの読み込み状態を確認 |
-| `get_draw_calls` | ドローコール一覧を階層構造で取得 |
-| `get_draw_call_details` | 特定のドローコールの詳細情報を取得 |
-| `get_shader_info` | シェーダーのソースコード・定数バッファの値を取得 |
-| `get_buffer_contents` | バッファの内容を取得 (Base64) |
-| `get_texture_info` | テクスチャのメタデータを取得 |
-| `get_texture_data` | テクスチャのピクセルデータを取得 (Base64) |
-| `get_pipeline_state` | パイプライン状態を取得 |
+| `get_capture_status` | 캡처 로드 상태 확인 |
+| `get_draw_calls` | 드로우 콜 목록을 계층 구조로 조회 |
+| `get_draw_call_details` | 특정 드로우 콜의 상세 정보 조회 |
+| `get_shader_info` | 셰이더 소스 코드와 상수 버퍼 값 조회 |
+| `get_buffer_contents` | 버퍼 내용 조회 (Base64) |
+| `get_texture_info` | 텍스처 메타데이터 조회 |
+| `get_texture_data` | 텍스처 픽셀 데이터 조회 (Base64) |
+| `get_pipeline_state` | 파이프라인 상태 조회 |
+| `get_render_state` | 뷰포트/시저, Vulkan 래스터/블렌드/렌더 패스 상태, Post-VS 정점 |
+| `get_shader_bytecode` | 바인딩된 셰이더의 바이트코드 (SPIR-V 등, base64) |
+| `replace_shader_and_read` | 셰이더를 교체해 이벤트를 다시 실행하고 텍스처를 읽음 (원격 재생 지원, 끝나면 원래대로 되돌림) |
 
-## 使用例
+## 사용 예
 
-### ドローコール一覧の取得
+### 드로우 콜 목록 조회
 
 ```
 get_draw_calls(include_children=true)
 ```
 
-### シェーダー情報の取得
+### 셰이더 정보 조회
 
 ```
 get_shader_info(event_id=123, stage="pixel")
 ```
 
-### パイプライン状態の取得
+### 파이프라인 상태 조회
 
 ```
 get_pipeline_state(event_id=123)
 ```
 
-### テクスチャデータの取得
+### 텍스처 데이터 조회
 
 ```
-# 2Dテクスチャのmip 0を取得
+# 2D 텍스처의 mip 0 조회
 get_texture_data(resource_id="ResourceId::123")
 
-# 特定のmipレベルを取得
+# 특정 mip 레벨 조회
 get_texture_data(resource_id="ResourceId::123", mip=2)
 
-# キューブマップの特定の面を取得 (0=X+, 1=X-, 2=Y+, 3=Y-, 4=Z+, 5=Z-)
+# 큐브맵의 특정 면 조회 (0=X+, 1=X-, 2=Y+, 3=Y-, 4=Z+, 5=Z-)
 get_texture_data(resource_id="ResourceId::456", slice=3)
 
-# 3Dテクスチャの特定の深度スライスを取得
+# 3D 텍스처의 특정 깊이 슬라이스 조회
 get_texture_data(resource_id="ResourceId::789", depth_slice=5)
 ```
 
-### バッファデータの部分取得
+### 버퍼 데이터 일부 조회
 
 ```
-# バッファ全体を取得
+# 버퍼 전체 조회
 get_buffer_contents(resource_id="ResourceId::123")
 
-# オフセット256から512バイト取得
+# 오프셋 256 부터 512 바이트 조회
 get_buffer_contents(resource_id="ResourceId::123", offset=256, length=512)
 ```
 
-## 要件
+## 요구 사항
 
 - Python 3.10+
 - [uv](https://docs.astral.sh/uv/)
 - RenderDoc 1.20+
 
-> **Note**: 動作確認はWindows + DirectX 11環境でのみ行っています。
-> Linux/macOS + Vulkan/OpenGL環境でも動作する可能性がありますが、未検証です。
+> **Note**: 동작 확인은 Windows + DirectX 11 환경에서만 했습니다.
+> Linux/macOS + Vulkan/OpenGL 환경에서도 동작할 수 있지만 검증하지 않았습니다.
 
-## ライセンス
+## 라이선스
 
 MIT

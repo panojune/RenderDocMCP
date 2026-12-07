@@ -31,7 +31,8 @@ class RenderDocBridge:
         # host/port are kept for API compatibility but not used
         self.host = host
         self.port = port
-        self.timeout = 30.0  # seconds
+        # Remote (on-device) replay can take minutes per request
+        self.timeout = float(os.environ.get("RENDERDOC_MCP_TIMEOUT", "300"))
 
     def call(self, method: str, params: dict[str, Any] | None = None) -> Any:
         """Call a method on the RenderDoc extension"""
@@ -68,15 +69,19 @@ class RenderDocBridge:
             start_time = time.time()
             while True:
                 if os.path.exists(RESPONSE_FILE):
-                    # Small delay to ensure file is fully written
-                    time.sleep(0.01)
-
-                    # Read response
-                    with open(RESPONSE_FILE, "r", encoding="utf-8") as f:
-                        response = json.load(f)
+                    response = self._read_response()
+                    if response is None:
+                        # Still being written; keep polling
+                        if time.time() - start_time > self.timeout:
+                            raise RenderDocBridgeError("Request timed out")
+                        continue
 
                     # Clean up response file
                     os.remove(RESPONSE_FILE)
+
+                    # A response left over from an earlier, timed-out request: drop it
+                    if response.get("id") != request["id"]:
+                        continue
 
                     if "error" in response:
                         error = response["error"]
@@ -95,3 +100,29 @@ class RenderDocBridge:
             raise
         except Exception as e:
             raise RenderDocBridgeError(f"Communication error: {e}")
+
+    @staticmethod
+    def _read_response():
+        """
+        Read response.json once its size has stopped changing.
+
+        Large responses (texture data, disassembly) take longer than a fixed short delay to
+        be written; reading early gave "Expecting value" JSON errors.
+        """
+        last_size = -1
+        for _ in range(600):
+            time.sleep(0.05)
+            try:
+                size = os.path.getsize(RESPONSE_FILE)
+            except OSError:
+                return None
+            if size > 0 and size == last_size:
+                break
+            last_size = size
+        for _ in range(20):
+            try:
+                with open(RESPONSE_FILE, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except (ValueError, OSError):
+                time.sleep(0.1)
+        return None
